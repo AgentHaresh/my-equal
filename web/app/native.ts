@@ -190,9 +190,11 @@ NEWEST: me: I'll pay you back the 2000 next week. -> {"yes": true}`;
  * One JSON answer from a phone model. The small model says "yes, a plan" to nearly anything when asked
  * the whole fact question at once, so a short yes/no question about the newest message comes first and
  * the full question is asked only after a yes (as lib/local-reader.ts already does for tone).
+ * But that question misses plans in Telugu and Hindi, so when code sees a plain sign of a plan in the
+ * message (`cue`, lib/local-reader.ts planCue: a day, a time, an amount, a "will do" verb) it is skipped.
  * Shared with the benchmark (eval/local-bench.mjs --phone), so it measures exactly this.
  */
-export async function phoneAnswer(call: ModelCall, system: string, user: string, schema: object): Promise<string> {
+export async function phoneAnswer(call: ModelCall, system: string, user: string, schema: object, cue: (text: string) => boolean = () => false): Promise<string> {
   const keys = (schema as { properties?: Record<string, unknown> }).properties ?? {};
   if ("found" in keys) {
     let newest = "";
@@ -201,7 +203,7 @@ export async function phoneAnswer(call: ModelCall, system: string, user: string,
     } catch {
       /* not the reader's input: ask the full question */
     }
-    if (newest) {
+    if (newest && !cue(newest.replace(/^[^:]{1,60}:\s*/, ""))) {
       const gate = firstJson((await call({ system: GATE_SYSTEM, user: `NEWEST: ${newest}`, maxTokens: 12 })).text);
       let no = false;
       try {
@@ -216,9 +218,9 @@ export async function phoneAnswer(call: ModelCall, system: string, user: string,
 }
 
 /** A JSON answer from the phone's model. */
-export async function phoneGenerate(system: string, user: string, schema: object): Promise<string> {
+export async function phoneGenerate(system: string, user: string, schema: object, cue?: (text: string) => boolean): Promise<string> {
   try {
-    return await phoneAnswer((o) => modelPlugin().modelGenerate(o), system, user, schema);
+    return await phoneAnswer((o) => modelPlugin().modelGenerate(o), system, user, schema, cue);
   } catch (e) {
     // A chat too long for the small model's window: nothing is learned from this one, and reading goes on.
     if (e instanceof Error && /too long/.test(e.message)) return "";

@@ -112,7 +112,14 @@ test("days named in the message are read by code, in English, Telugu and Hindi",
   assert.equal(dayFromWords("Aaj shaam milte hain", t), "2026-11-24");
   assert.equal(dayFromWords("Dentist on Friday", t), "2026-11-27");
   assert.equal(dayFromWords("See you Monday", t), "2026-11-30");
-  assert.equal(dayFromWords("Kal milte hain", t), null); // "kal" is both yesterday and tomorrow: the model decides
+  // "kal" is both yesterday and tomorrow: with a verb about the future it is tomorrow, otherwise no day.
+  assert.equal(dayFromWords("Kal milte hain", t), "2026-11-25");
+  assert.equal(dayFromWords("kal main paise bhej dunga", t), "2026-11-25");
+  assert.equal(dayFromWords("Kal bahut maza aaya", t), null);
+  assert.equal(dayFromWords("Kal", t), null);
+  assert.equal(dayFromWords("Shukravar ko aana", t), "2026-11-27");
+  assert.equal(dayFromWords("Guruvaram vastanu", t), "2026-11-26");
+  assert.equal(dayFromWords("Results come in 10 days", t), "2026-12-04");
   assert.equal(dayFromWords("Good morning", t), null);
 });
 
@@ -120,4 +127,48 @@ test("a day named in the message wins over the model's pick", async () => {
   const { generate } = fake({ fact: { found: true, quote: "I'll book the train tickets tomorrow", promise: true, day: "today", time: "" }, tone: { low: false, mood: "sad" } });
   const a = await readLocally(generate, { name: "Asha" }, [], line("them", "I'll book the train tickets tomorrow and send you the PDF"), []);
   assert.equal(a.memories[0].when, "2026-11-25");
+});
+
+test("times named in the message are read by code, with the part of the day", async () => {
+  const { timeFromWords } = await import("../../lib/local-reader.ts");
+  assert.equal(timeFromWords("Dinner at 8 pm"), "20:00");
+  assert.equal(timeFromWords("Call me at 9.30am"), "09:30");
+  assert.equal(timeFromWords("12 am flight"), "00:00");
+  assert.equal(timeFromWords("kal shaam 7 baje aana"), "19:00");
+  assert.equal(timeFromWords("subah 6 baje nikalna hai"), "06:00");
+  assert.equal(timeFromWords("sayantram 5 gantalaki vasta"), "17:00");
+  assert.equal(timeFromWords("Meeting is at 10:15 in the morning"), "10:15");
+  assert.equal(timeFromWords("raat 11:30 ko"), "23:30");
+  assert.equal(timeFromWords("7 baje"), null); // morning or evening is not said: the model decides
+  assert.equal(timeFromWords("Reaching in 10 minutes"), null);
+  assert.equal(timeFromWords("Score was 3:2"), null);
+});
+
+test("a plain sign of a plan is found by code in English, Telugu and Hindi; small talk has none", async () => {
+  const { planCue } = await import("../../lib/local-reader.ts");
+  for (const yes of [
+    "I'll send the forms tonight",
+    "Rent 12,000 by the 3rd",
+    "Paid 500 rupees",
+    "Doctor appointment on Thursday",
+    "Sugar tablets aipoyayi",
+    "Sare, pampista",
+    "Saturday veldam ra",
+    "Main kal tak bhej dunga",
+    "Hum log milenge",
+    "shaam 7 baje",
+    "Results in 4 days",
+  ])
+    assert.equal(planCue(yes), true, yes);
+  for (const no of ["Good morning ra", "Hahaha super", "Thanks for yesterday!", "Kya haal hai bhai?", "Bagunnava?", "Traffic was terrible today", "Ok, on my way", "Kal bahut maza aaya"])
+    assert.equal(planCue(no), false, no);
+});
+
+test("a message saying I will do something is a promise, whatever the model said, in all three languages", async () => {
+  const { promiseWords } = await import("../../lib/local-reader.ts");
+  for (const yes of ["I'll pay tomorrow", "repu call chesta", "Sare, pampistanu", "Main kal bhej dunga", "Main aa jaungi"]) assert.equal(promiseWords(yes), true, yes);
+  for (const no of ["Meeting at 5", "Kal milte hain", "Dentist on Friday", "Good morning"]) assert.equal(promiseWords(no), false, no);
+  const { generate } = fake({ fact: { found: true, quote: "repu morning Nanna ki call chesta", promise: false, day: "tomorrow", time: "" } });
+  const a = await readLocally(generate, { name: "Amma" }, [], line("me", "Sare Amma, repu morning Nanna ki call chesta."), []);
+  assert.equal(a.memories[0].kind, "promise");
 });

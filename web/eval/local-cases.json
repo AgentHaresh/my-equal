@@ -1,5 +1,5 @@
 {
-  "about": "Cases for the on-device reader (lib/local-reader.ts): promises in both directions, tone, finishing a known plan, and small talk. Written by the builder; days are relative to the day the benchmark runs; 'any' entries are case-insensitive regular expressions.",
+  "about": "Cases for the on-device reader (lib/local-reader.ts): promises in both directions, tone, finishing a known plan, and small talk. Written by the builder; days are relative to the day the benchmark runs; 'any' entries are case-insensitive regular expressions. Cases whose id starts with 'heldout-' were written after the phone prompts were tuned and are scored separately, to show whether the rules carry over.",
   "cases": [
     {
       "id": "their-promise-tickets",
@@ -77,6 +77,53 @@
         { "from": "them", "day": 0, "time": "09:00", "text": "Good morning ra" },
         { "from": "me", "day": 0, "time": "09:01", "text": "Morning! 😊" },
         { "from": "them", "day": 0, "time": "09:02", "text": "Thanks for yesterday, it was fun" }
+      ],
+      "facts": [],
+      "maxFacts": 0
+    },
+    {
+      "id": "heldout-telugu-drop",
+      "contact": { "name": "Swathi", "relation": "wife" },
+      "messages": [
+        { "from": "them", "day": 0, "time": "21:00", "text": "Flight ellundi poddunne 7 ki ra." },
+        { "from": "me", "day": 0, "time": "21:02", "text": "Sare, ellundi poddunne ninnu airport lo drop chesta." }
+      ],
+      "facts": [{ "label": "dropping Swathi at the airport", "any": ["airport", "drop", "flight"], "day": 2 }]
+    },
+    {
+      "id": "heldout-hindi-bank",
+      "contact": { "name": "Papa", "relation": "father" },
+      "messages": [
+        { "from": "them", "day": 0, "time": "19:00", "text": "Kal subah 10 baje bank jaana hai, saath chaloge?" },
+        { "from": "me", "day": 0, "time": "19:05", "text": "Haan Papa, main aa jaunga." }
+      ],
+      "facts": [{ "label": "the bank visit tomorrow at 10", "any": ["bank"], "day": 1, "time": "10:00" }]
+    },
+    {
+      "id": "heldout-telugu-fees",
+      "contact": { "name": "Anna", "relation": "brother" },
+      "messages": [
+        { "from": "them", "day": 0, "time": "12:00", "text": "Pinky school fees 25,000 Monday lopu kattali ra." }
+      ],
+      "facts": [{ "label": "the school fees", "any": ["fees", "25,000", "25000"] }]
+    },
+    {
+      "id": "heldout-hindi-smalltalk",
+      "contact": { "name": "Vikram", "relation": "friend" },
+      "messages": [
+        { "from": "them", "day": 0, "time": "20:00", "text": "Haan bhai sab badhiya, tum batao?" },
+        { "from": "me", "day": 0, "time": "20:01", "text": "Bas yaar, chill." },
+        { "from": "them", "day": 0, "time": "20:03", "text": "Kal party mein bahut maza aaya yaar!" }
+      ],
+      "facts": [],
+      "maxFacts": 0
+    },
+    {
+      "id": "heldout-telugu-smalltalk",
+      "contact": { "name": "Srinu", "relation": "friend" },
+      "messages": [
+        { "from": "them", "day": 0, "time": "18:00", "text": "Bagunnava ra? Chala rojulaindi." },
+        { "from": "me", "day": 0, "time": "18:02", "text": "Bagunna ra, nuvvu? Office lo konchem busy." }
       ],
       "facts": [],
       "maxFacts": 0

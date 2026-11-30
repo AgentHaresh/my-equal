@@ -13,7 +13,7 @@
 //  - Once the person locks it, the memory is sealed with a key that only their passkey or recovery code
 //    opens (lib/vault.ts). While it is locked nothing is read or kept; messages wait until it is unlocked.
 import type { MLCEngineInterface } from "@mlc-ai/web-llm";
-import { readLocally, type ChatLine, type Generate } from "@/lib/local-reader";
+import { readLocally, type ChatLine, type Generate, planCue } from "@/lib/local-reader";
 import { parseWhen } from "@/lib/nudges";
 import type { Memory } from "@/lib/store";
 import { makeVault, newRecoveryCode, openJson, openWithCode, openWithPasskey, sealJson, unb64, type Box, type Vault } from "@/lib/vault";
@@ -185,7 +185,7 @@ async function startPhoneModel(onProgress: (text: string, fraction: number) => v
     }
     await new Promise((r) => setTimeout(r, 1500));
   }
-  return { generate: phoneGenerate, reset: async () => {} };
+  return { generate: (system, user, schema) => phoneGenerate(system, user, schema, planCue), reset: async () => {} };
 }
 
 /** Start the model, downloading it the first time. Progress is reported as text and a 0..1 fraction. */

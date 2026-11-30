@@ -100,23 +100,93 @@ function parse(text: string): Record<string, unknown> {
   }
 }
 
-const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+// Each weekday in English, Telugu and Hindi (in English letters), Sunday first.
+const WEEKDAYS = [
+  ["sunday", "aadivaram", "adivaram", "ravivar", "itvaar", "itwar"],
+  ["monday", "somavaram", "somvar", "somvaar"],
+  ["tuesday", "mangalavaram", "mangalvar", "mangalvaar"],
+  ["wednesday", "budhavaram", "budhvar", "budhvaar"],
+  ["thursday", "guruvaram", "lakshmivaram", "guruvar", "guruvaar", "brihaspativar"],
+  ["friday", "sukravaram", "shukravaram", "shukravar", "shukravaar"],
+  ["saturday", "shanivaram", "sanivaram", "shanivar", "shanivaar"],
+];
+
+const plain = (text: string) => ` ${text.toLowerCase().replace(/[’']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+
+// Hindi "kal" means both yesterday and tomorrow; with a verb about the future it is tomorrow.
+const HINDI_FUTURE = / \w+(unga|ungi|enge|engi|oge|ogi|ega|egi) | (milte|chalte|karte|aate|jaate) hain | (jaana|jana|aana|ana|karna|milna) hai /;
+const HINDI_PAST = / \w+(aaya|aayi|aya|ayi|gaya|gayi|gaye|tha|thi|the|hua|hui|kiya|kiyi|liya) /;
 
 /**
  * The day a message names outright, in English, Telugu or Hindi written in English letters:
  * "day after tomorrow", "ellundi", "parson"; "tomorrow", "tmrw", "repu"; "today", "tonight", "ivala",
- * "aaj"; or a weekday ("on Friday" is the coming Friday, today if it is Friday). "kal" is left to the
- * model, because it means both yesterday and tomorrow. Null if no day is named.
+ * "aaj"; "in 12 days", "9 days from now"; Hindi "kal" with a verb about the future; or a weekday
+ * ("on Friday", "shukravar", "sukravaram" is the coming one, today if it is that day). Null if none.
  */
 export function dayFromWords(text: string, at: number): string | null {
-  const t = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  const t = plain(text);
   const plus = (n: number) => isoDay(at + n * DAY_MS);
+  const inDays = t.match(/ in (\d{1,2}) days | (\d{1,2}) days (from now|from today|later|lo|mein|me) /);
+  if (inDays) return plus(Number(inDays[1] ?? inDays[2]));
   if (/ (day after tomorrow|ellundi|parson|parso) /.test(t)) return plus(2);
   if (/ (tomorrow|tmrw|tmr|repu) /.test(t)) return plus(1);
+  if (/ kal /.test(t) && HINDI_FUTURE.test(t) && !HINDI_PAST.test(t)) return plus(1);
   if (/ (today|tonight|ivala|eeroju|ee roju|aaj) /.test(t)) return plus(0);
   const today = new Date(at + IST_MS).getUTCDay();
-  for (let i = 0; i < 7; i++) if (t.includes(` ${WEEKDAYS[i]} `)) return plus((i - today + 7) % 7);
+  for (let i = 0; i < 7; i++) if (WEEKDAYS[i].some((w) => t.includes(` ${w} `))) return plus((i - today + 7) % 7);
   return null;
+}
+
+/**
+ * The time a message names outright, as "HH:MM": "6 pm", "9:30 am", "6 baje" or "6 gantalaki" with a word
+ * for evening or night ("shaam", "raat", "sayantram", "ratri", "evening") or morning ("subah", "poddunne",
+ * "morning"), and "9:30 in the morning". A bare "6 baje" with no part of the day is left to the model.
+ */
+export function timeFromWords(text: string): string | null {
+  const t = plain(text.replace(/(\d)[.:](\d\d)/g, "$1h$2"));
+  const pad = (h: number, m: number) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  const ampm = t.match(/ (\d{1,2})(?:h(\d\d))? ?(am|pm) /);
+  if (ampm) {
+    const h = Number(ampm[1]) % 12 + (ampm[3] === "pm" ? 12 : 0);
+    return h < 24 && Number(ampm[2] ?? 0) < 60 ? pad(h, Number(ampm[2] ?? 0)) : null;
+  }
+  const late = / (shaam|sham|raat|rat|sayantram|saayantram|ratri|evening|night) /.test(t);
+  const early = / (subah|subha|poddunne|podduna|morning|udayam) /.test(t);
+  const said = t.match(/ (\d{1,2})(?:h(\d\d))? (baje|gantalaki|gantala|oclock) /) ?? (late || early ? t.match(/ (\d{1,2})h(\d\d) /) : null);
+  if (!said || (!late && !early)) return null;
+  let h = Number(said[1]);
+  const m = Number(said[2] ?? 0);
+  if (late && h < 12) h += 12;
+  return h < 24 && m < 60 ? pad(h, m) : null;
+}
+
+/**
+ * Does the message carry a plain sign of a plan, a promise, money or health: a day or a time, a date, an
+ * amount, a medicine word, or a "will do" verb in English, Telugu or Hindi? Code decides this, so a small
+ * model's yes/no about the message is asked only when there is no such sign (app/native.ts).
+ */
+export function planCue(text: string): boolean {
+  const t = plain(text);
+  if (dayFromWords(text, Date.now()) && !/ (today|ivala|eeroju|aaj) /.test(t)) return true;
+  if (timeFromWords(text) || / \d{1,2}(h\d\d)? ?(am|pm|baje|gantalaki|oclock) /.test(plain(text.replace(/(\d)[.:](\d\d)/g, "$1h$2")))) return true;
+  if (/ (next week|next month|this weekend|weekend|tonight|day after) /.test(t)) return true;
+  if (/ \d{1,2}(st|nd|rd|th) | by the \d/.test(t) || /\d{1,2}\/\d{1,2}/.test(text)) return true;
+  if (/₹|\brs\.? ?\d|rupees|\b\d{1,3}(,\d{2,3})+\b|\b\d{4,}\b/i.test(text)) return true;
+  if (/ (tablet|tablets|medicine|medicines|doctor|hospital|clinic|appointment|bp|sugar|fever|checkup|dentist|surgery|scan|test results) /.test(t)) return true;
+  if (promiseWords(text) || / (we will|will send|will call|will pay|will book|will come|will transfer|will bring|will check|gonna|lets) /.test(t)) return true;
+  if (/ \w+(dam|dham) /.test(t)) return true; // Telugu "let us": veldam, cheddam
+  if (HINDI_FUTURE.test(t)) return true; // Hindi: milenge, milte hain
+  return false;
+}
+
+/**
+ * Does the writer say they themselves will do something? "I'll", "I will"; Telugu first person future
+ * ("chesta", "pampista", "vastanu"); Hindi first person future ("karunga", "bhej dungi"). Code uses this to
+ * call a note a promise when the model did not.
+ */
+export function promiseWords(text: string): boolean {
+  const t = plain(text);
+  return / (ill|i will|i shall) /.test(t) || / \w+(sta|stha|stanu|sthanu|tanu|thanu) /.test(t) || / \w+(unga|ungi) /.test(t);
 }
 
 /** Known facts that share a word with the new message: the only ones worth asking "is this done?" about. */
@@ -155,12 +225,13 @@ export async function readLocally(generate: Generate, contact: { name: string },
   if (f.found === true && what.length >= 3) {
     // When the message names the day in so many words, code reads it; the model's pick is used only otherwise.
     const date = dayFromWords(newest.text, at) ?? days.find((d) => d.label === f.day)?.date ?? null;
-    const time = typeof f.time === "string" && /^([01]?\d|2[0-3]):[0-5]\d$/.test(f.time.trim()) ? f.time.trim().padStart(5, "0") : null;
+    // The same for the time: "6 pm", "kal shaam 6 baje", "9:30 in the morning" are read by code.
+    const time = timeFromWords(newest.text) ?? (typeof f.time === "string" && /^([01]?\d|2[0-3]):[0-5]\d$/.test(f.time.trim()) ? f.time.trim().padStart(5, "0") : null);
     const about = newest.from === "me" ? "user" : "contact";
     // About the other person, the note starts with their name, so it reads right in a list of reminders.
     const fact = about === "contact" && !what.toLowerCase().startsWith(contact.name.toLowerCase()) ? `${contact.name}: ${what}` : what;
     if (!known.some((k) => k.fact.toLowerCase() === fact.toLowerCase())) {
-      result.memories.push({ fact, about, kind: f.promise === true ? "promise" : "event", when: date ? (time ? `${date}T${time}` : date) : null });
+      result.memories.push({ fact, about, kind: f.promise === true || promiseWords(newest.text) ? "promise" : "event", when: date ? (time ? `${date}T${time}` : date) : null });
     }
   }
 

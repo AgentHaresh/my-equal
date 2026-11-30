@@ -15,7 +15,7 @@ import { chromium, _android } from "playwright-core";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.join(HERE, "..");
-const { readLocally } = await import(pathToFileURL(`${WEB}/lib/local-reader.ts`).href);
+const { readLocally, planCue } = await import(pathToFileURL(`${WEB}/lib/local-reader.ts`).href);
 const CONCERN = new Set(["sad", "stressed", "upset", "angry", "worried", "unwell", "lonely", "tired", "hurt"]);
 const mem = JSON.parse(fs.readFileSync(`${WEB}/eval/memory-cases.json`, "utf8")).cases.filter((c) => !c.tell);
 const loc = JSON.parse(fs.readFileSync(`${WEB}/eval/local-cases.json`, "utf8")).cases;
@@ -85,7 +85,7 @@ for (const model of process.argv.slice(PHONE ? 3 : 2)) {
           calls.push({ text: r.text, ms: r.ms, engine: r.engine, retried: 0 });
           return r;
         };
-        const text = await phoneAnswer(call, system, user, schema);
+        const text = await phoneAnswer(call, system, user, schema, planCue);
         if (!text) calls.at(-1).raw = calls.at(-1).text.slice(0, 160);
         return text;
       } catch (e) {
@@ -172,6 +172,8 @@ for (const model of process.argv.slice(PHONE ? 3 : 2)) {
     }
   }
   const tally = (k) => `${checks.filter((x) => x.kind === k && x.ok).length}/${checks.filter((x) => x.kind === k).length}`;
+  // Cases written after the phone prompts were tuned, scored on their own.
+  const held = (k) => `${checks.filter((x) => x.kind === k && x.ok && x.caseId.startsWith("heldout-")).length}/${checks.filter((x) => x.kind === k && x.caseId.startsWith("heldout-")).length}`;
   const ok = calls.filter((c) => !c.error);
   const sorted = [...perMessage].sort((a, b) => a - b);
   const summary = {
@@ -187,6 +189,9 @@ for (const model of process.argv.slice(PHONE ? 3 : 2)) {
     noise: tally("noise"),
     tone: tally("tone"),
     resolved: tally("resolved"),
+    heldoutRecall: held("recall"),
+    heldoutDate: held("date"),
+    heldoutNoise: held("noise"),
     medianSecondsPerMessage: +((sorted[Math.floor(sorted.length / 2)] ?? 0) / 1000).toFixed(1),
     slowestSecondsPerMessage: +((sorted.at(-1) ?? 0) / 1000).toFixed(1),
     notJson: ok.filter((c) => c.raw).length,
