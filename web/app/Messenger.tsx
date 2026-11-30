@@ -6,7 +6,6 @@ import type { Answer } from "@/lib/ask";
 import SignIn from "./SignIn";
 import { ChatIcon, SparkIcon } from "./Icons";
 import { param, presenceWords, type Contact, type Msg, type Pane, type PersonChange, type Suggestion } from "./messenger/format";
-import { Wordmark } from "./messenger/parts";
 import { useCalls } from "./messenger/useCalls";
 import CallOverlay from "./messenger/CallOverlay";
 import ReminderCallOverlay from "./messenger/ReminderCallOverlay";
@@ -1033,7 +1032,7 @@ export default function Messenger({ role }: Props) {
     : [];
 
   return (
-    <div className="flex h-dvh w-full flex-col text-white md:gap-3 md:p-4">
+    <div className="relative flex h-dvh w-full flex-col text-white md:gap-3 md:p-4">
       <audio ref={remoteAudio} autoPlay className="hidden" />
       {editingProfile && me && (
         <ProfileSetup
@@ -1065,8 +1064,8 @@ export default function Messenger({ role }: Props) {
       )}
       {laterOpen && <SendLaterSheet {...{ setLaterOpen, draft, sendLater, laterWhen, setLaterWhen, laterError }} />}
       {remindFor && <RemindSheet {...{ remindFor, setRemindFor, remindMsg, remindCall, setRemindCall, setReminder, remindBusy, remindWhen, setRemindWhen }} />}
-      <header className={`safe-top items-center justify-between px-4 py-2.5 md:flex md:px-2 md:py-0 ${isMe && pane === "chat" ? "hidden" : "flex"}`}>
-        <Wordmark />
+      {/* Only the settings button, floating in the corner, so the chats and home start at the top. */}
+      <header className={`safe-top absolute right-3 top-2 z-30 md:right-5 md:top-5 ${isMe && me && pane !== "chat" ? "flex" : "hidden md:flex"}`}>
         {isMe && me ? (
           <SettingsMenu
             {...{ settingsOpen, setSettingsOpen, checkPush, me, light, setLight, setPushNote, togglePush, pushOn, pushNote, setDemo, snap, signOut }}

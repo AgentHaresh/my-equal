@@ -1,5 +1,6 @@
 "use client";
 
+import Logo from "./Logo";
 import { useEffect, useRef, useState } from "react";
 import { inApp, nativeGoogleSignIn } from "./native";
 
@@ -65,11 +66,7 @@ export default function SignIn({ clientId, onDone }: { clientId: string; onDone:
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-8 px-6 py-10 text-center text-white">
       <span className="flex items-center gap-2.5">
-        <span className="grid grid-cols-2 gap-1">
-          {[0, 1, 2, 3].map((i) => (
-            <span key={i} className="h-2.5 w-2.5 rounded-full bg-equal-lime" />
-          ))}
-        </span>
+        <Logo size={44} />
         <span className="text-3xl font-semibold tracking-tight">My Equal</span>
       </span>
 

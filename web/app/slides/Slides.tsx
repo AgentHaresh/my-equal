@@ -1,19 +1,11 @@
 "use client";
 
+import Logo from "../Logo";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 const W = 1280;
 const H = 720;
 
-function Dots() {
-  return (
-    <span className="grid grid-cols-2 gap-[5px]">
-      {[0, 1, 2, 3].map((i) => (
-        <span key={i} className="h-[11px] w-[11px] rounded-full bg-equal-lime" />
-      ))}
-    </span>
-  );
-}
 
 function Slide({ n, kicker, children }: { n: number; kicker: string; children: ReactNode }) {
   return (
@@ -21,8 +13,8 @@ function Slide({ n, kicker, children }: { n: number; kicker: string; children: R
       <div className="slide relative flex flex-col overflow-hidden px-[72px] pb-[56px] pt-[52px] text-white">
         <header className="flex items-center justify-between">
           <span className="flex items-center gap-3">
-            <Dots />
-            <span className="text-[26px] font-semibold tracking-tight">Equal</span>
+            <Logo size={40} />
+            <span className="text-[26px] font-semibold tracking-tight">My Equal</span>
           </span>
           <span className="text-[13px] font-semibold uppercase tracking-[0.22em] text-white/75">{kicker}</span>
         </header>

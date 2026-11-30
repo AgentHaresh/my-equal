@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- My Equal's mark: four lime dots, inside the adaptive icon's safe zone (the middle 66 of 108). -->
+<!-- My Equal's mark: two linked rings (sky and lime), inside the adaptive icon's safe zone (the middle 66 of 108). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#CEF82C" android:pathData="M42,42m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0" />
-    <path android:fillColor="#CEF82C" android:pathData="M66,42m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0" />
-    <path android:fillColor="#CEF82C" android:pathData="M42,66m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0" />
-    <path android:fillColor="#CEF82C" android:pathData="M66,66m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0" />
+    <group android:translateX="14.4" android:translateY="14.4" android:scaleX="0.66" android:scaleY="0.66">
+        <path android:strokeColor="#2F7BFF" android:strokeWidth="11" android:pathData="M46,36a24,24 0,1 1,0 48a24,24 0,1 1,0 -48" />
+        <path android:strokeColor="#CEF82C" android:strokeWidth="11" android:pathData="M74,36a24,24 0,1 1,0 48a24,24 0,1 1,0 -48" />
+        <path android:strokeColor="#2F7BFF" android:strokeWidth="11" android:pathData="M66.78,72A24,24 0,0 1,50.17 83.64" />
+    </group>
 </vector>
