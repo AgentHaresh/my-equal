@@ -5,7 +5,7 @@ import type { Snapshot } from "@/lib/snapshot";
 import type { Answer } from "@/lib/ask";
 import SignIn from "./SignIn";
 import { ChatIcon, SparkIcon } from "./Icons";
-import { label, param, presenceWords, type Contact, type Msg, type Pane, type PersonChange, type Suggestion } from "./messenger/format";
+import { param, presenceWords, type Contact, type Msg, type Pane, type PersonChange, type Suggestion } from "./messenger/format";
 import { Wordmark } from "./messenger/parts";
 import { useCalls } from "./messenger/useCalls";
 import CallOverlay from "./messenger/CallOverlay";
@@ -1088,9 +1088,7 @@ export default function Messenger({ role }: Props) {
               setEditingProfile(true);
             }}
           />
-        ) : (
-          <span className={`${label} rounded-full bg-equal-lime px-3 py-1 text-equal-ink`}>Builders 2026</span>
-        )}
+        ) : null}
       </header>
 
       <div className="flex min-h-0 flex-1 md:gap-3">

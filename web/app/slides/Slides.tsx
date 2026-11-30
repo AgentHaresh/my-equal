@@ -28,7 +28,7 @@ function Slide({ n, kicker, children }: { n: number; kicker: string; children: R
         </header>
         <div className="flex min-h-0 flex-1 flex-col justify-center">{children}</div>
         <footer className="flex items-center justify-between text-[13px] uppercase tracking-[0.22em] text-white/60">
-          <span>My Equal · built at Equal AI&apos;s Builders 2026</span>
+          <span>My Equal makes sure you stay connected with everyone</span>
           <span>0{n}</span>
         </footer>
       </div>
@@ -124,12 +124,12 @@ export default function Slides() {
           ))}
         </div>
         <p className="mt-4 max-w-[1100px] text-[16px] leading-snug text-white/75">
-          And a full messenger around it: phone sign-in, voice and video calls, photos and files, reply, edit, delete, reactions, forward, send later,
+          And a full messenger around it: Google sign-in, voice and video calls, photos and files, reply, edit, delete, reactions, forward, send later,
           search, read receipts, notifications. It installs as an app.
         </p>
         <div className="mt-4 flex items-center gap-4">
           <span className="rounded-full bg-equal-lime px-5 py-2 text-[18px] font-bold text-equal-ink">Live demo</span>
-          <span className="text-[18px] text-white/90">54-213-236-215.sslip.io · sign in with your phone number and try it now</span>
+          <span className="text-[18px] text-white/90">34-93-202-193.sslip.io · sign in with Google and try it now</span>
         </div>
       </Slide>
 

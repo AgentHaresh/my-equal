@@ -92,7 +92,10 @@ export default function SignIn({ clientId, onDone }: { clientId: string; onDone:
       </div>
 
       <p className="max-w-md text-xs leading-relaxed text-white/50">
-        Built at Builders 2026. Equal reads your messages with an AI model (OpenAI) so it can help you. Only you see what it notices. Please don&apos;t share anything sensitive here.
+        Equal reads your messages with an AI model (OpenAI) so it can help you. Only you see what it notices. Please don&apos;t share anything sensitive here.
+      </p>
+      <p className="text-xs text-white/50">
+        <a className="underline" href="/privacy">Privacy</a> · <a className="underline" href="/terms">Terms</a>
       </p>
     </div>
   );

@@ -2,7 +2,7 @@
 
 **Sign-in is Google only for now** (phone sign-in is switched off in the code). Automated runs use the test login in section 5B.
 
-**Deployed:** moving from the event's AWS server to Google Cloud; the new address will be added here.
+**Deployed:** https://34-93-202-193.sslip.io (Google Cloud).
 **Demo video:** `demo.mp4` in the zip root. **Deck:** `My-Equal-slides.pdf` in the zip root.
 
 My Equal is a messenger with an AI assistant inside it. It reads your chats privately and keeps you equal to your own life: it keeps your people close, turns promises into reminders, does errands for you (calls providers, compares quotes, books only when you tap) and flags scam messages. **The model interprets, plain code decides, the user approves every action.**

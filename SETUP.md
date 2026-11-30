@@ -7,7 +7,7 @@ Each step is marked:
 - **Verified**: run and checked on 22 November 2026, against this repository (commit `bfe3fd2`) or the live server.
 - **Unverified**: written from the code and scripts, but not run end to end during that check.
 
-Sign-in is **Google only for now**; phone sign-in is switched off in the code. The app is moving from the event's AWS server to Google Cloud.
+Sign-in is **Google only for now**; phone sign-in is switched off in the code. The app runs on Google Cloud at https://34-93-202-193.sslip.io.
 
 **Quick start (fresh machine, Node 22.18+):**
 

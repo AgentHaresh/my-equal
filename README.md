@@ -4,10 +4,8 @@ A messenger with your Equal inside it.
 
 Everyone has so much on their plate that friends and family slip out of reach, and with every tool to stay in touch we still forget what we promised. My Equal makes sure that never happens. It is there in your conversations, so it knows your people, your promises and your responsibilities, and it keeps you equal to all three: never miss anything, never forget anything, never lose touch with anyone.
 
-Built solo at **Builders 2026** (OpenAI x Equal AI, Hyderabad, 21-22 November 2026), in the **Build Creative** track: "Personal context, into everyday AI products".
-
-**Live:** https://54-213-236-215.sslip.io
-**Scoreboard:** https://54-213-236-215.sslip.io/scoreboard
+**Live:** https://34-93-202-193.sslip.io
+**Scoreboard:** https://34-93-202-193.sslip.io/scoreboard
 
 ## What it does
 

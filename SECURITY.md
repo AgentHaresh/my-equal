@@ -61,4 +61,4 @@ These are real. None is hidden behind wording.
 
 ## Reporting a problem
 
-This was built at a hackathon by one person. Open an issue on the repository, without including anyone's personal data.
+My Equal is built by one person. Open an issue on the repository, without including anyone's personal data.
