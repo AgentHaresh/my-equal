@@ -133,11 +133,11 @@ This is a small set written by the builder, and the messages are clear-cut, so a
 
 Stated plainly, because a messenger asks for trust.
 
-- **Not end-to-end encrypted.** Data is encrypted in transit and at rest, but the server can read messages, because the assistant reads them there with an AI model (OpenAI). The sign-in screen says so. A server-side assistant and end-to-end encryption cannot both be true; reading on the device is the way to have both, and it is not built.
+- **Not end-to-end encrypted by default.** Data is encrypted in transit and at rest, but the server can read ordinary chats, because the assistant reads them there with an AI model (OpenAI). The sign-in screen says so. **Private chats** (beta, in Settings) are locked on the phone so the server cannot read them; Equal reads those only on the device, with a model running there (in the Android app, the phone's own model: see [mobile/README.md](mobile/README.md)). Photos, files and voice notes are not locked yet.
 - **One server, with an embedded database.** Fine for hundreds of people, not for a launch. When something changes, the app still fetches its whole state.
 - **Calls have no relay server.** They connect browser to browser, and can fail between some networks.
 - **Notifications** need the browser's permission, and on an iPhone the app must first be added to the Home Screen. A reminder call rings only while the app is open; when it is closed you get a notification instead.
-- **No groups**, and no caller ID for real phone calls: that needs a native Android app.
+- **No groups.** The Android app reads the phone's call log to know who you spoke to, but real calls are not screened.
 - **Files** are kept on the server's own disk.
 - **Not yet tried on real devices:** calls across different networks, notification delivery, and texting an invite.
 

@@ -119,7 +119,7 @@ This account starts with made-up chats: **Ravi** (close friend), **Kiran** (coll
 - **Providers are simulated:** call-around "calls" go to a web page opened by link or QR code, not to real phone lines. Booking only records the choice.
 - **Family guardian is simulated:** Nanna is a made-up protected contact inside a test account, with a simple phone view. Linking two real accounts as guardian and protected person is not built. Real phone calls are not screened.
 - **Scam check** covers messages from people you have never written to. It does not cover real phone calls.
-- **Not end-to-end encrypted:** the server reads messages so the assistant can, and sends text to OpenAI.
+- **Not end-to-end encrypted by default:** the server reads ordinary chats so the assistant can, and sends text to OpenAI. Private chats (beta, in Settings) are locked on the phone and read only by a model on the device; in the Android app that is the phone's own model (`mobile/README.md`).
 - **No groups.** Calls connect browser to browser with no relay server, so some networks block them.
 - **Phone sign-in** is switched off for now; people sign in with Google. Starting a chat is by @username.
 - The scoreboard figures were recorded on 21 November, before the last change to when Equal offers help; re-run them at `/scoreboard` (needs a key).

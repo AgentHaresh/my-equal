@@ -1,8 +1,9 @@
 // Equal on this device: reads end-to-end encrypted chats with a language model running on the phone,
 // and keeps what it learns here. Nothing it reads or concludes is sent to the server or to any cloud model.
 //
-//  - The model runs in a Web Worker on the GPU (WebGPU), through WebLLM. Its weights are downloaded once
-//    and kept in this site's private file storage (OPFS).
+//  - In the Android app the phone runs it (app/native.ts, OnDeviceModel.java): Gemini Nano where Android
+//    has it, otherwise a small Qwen model downloaded once. Anywhere else it runs in a Web Worker on the GPU
+//    (WebGPU), through WebLLM; its weights are downloaded once into this site's private file storage (OPFS).
 //  - Each private message is read once, in order, with the few messages before it and the facts already
 //    known about that person (lib/local-reader.ts). The answer is checked by code before anything is kept.
 //  - What it learns (facts, promises, tone, plans now done) lives in this browser's IndexedDB, per account.
@@ -17,6 +18,7 @@ import { parseWhen } from "@/lib/nudges";
 import type { Memory } from "@/lib/store";
 import { makeVault, newRecoveryCode, openJson, openWithCode, openWithPasskey, sealJson, unb64, type Box, type Vault } from "@/lib/vault";
 import { makePasskey, passkeySecret } from "./passkey";
+import { deletePhoneModel, downloadPhoneModel, phoneGenerate, phoneModel } from "../native";
 
 /** The model Equal runs on this device. Chosen by the benchmark in eval/local-cases.json. */
 export const LOCAL_MODEL = "Qwen2.5-3B-Instruct-q4f16_1-MLC";
@@ -143,8 +145,10 @@ export async function forgetMind(userId: string): Promise<void> {
 
 // ---------- the model
 
-/** Can this browser run the model at all? */
+/** Can this device run the model at all? */
 export async function canRunLocally(): Promise<{ ok: boolean; why?: string }> {
+  const phone = await phoneModel();
+  if (phone) return phone.engine === "none" ? { ok: false, why: phone.why ?? "This phone cannot run Equal's model." } : { ok: true };
   const gpu = (navigator as Navigator & { gpu?: { requestAdapter: () => Promise<{ features: Set<string> } | null> } }).gpu;
   if (!gpu) return { ok: false, why: "This browser has no WebGPU, which the on-device model needs." };
   const adapter = await gpu.requestAdapter();
@@ -153,18 +157,63 @@ export async function canRunLocally(): Promise<{ ok: boolean; why?: string }> {
   return { ok: true };
 }
 
-let engine: Promise<MLCEngineInterface> | null = null;
+/** A started model: one JSON answer per call. */
+export type LocalEngine = { generate: Generate; reset: () => Promise<void> };
+let engine: Promise<LocalEngine> | null = null;
+
+const gb = (n: number) => `${(n / 1e9).toFixed(n < 1e9 ? 2 : 1)} GB`;
+
+/** The phone's own model: wait for it, starting the download the first time (Wi-Fi only). */
+async function startPhoneModel(onProgress: (text: string, fraction: number) => void): Promise<LocalEngine> {
+  for (let asked = false; ; ) {
+    const m = await phoneModel();
+    if (!m || m.state === "unavailable") throw new Error(m?.why ?? "This phone cannot run Equal's model.");
+    if (m.state === "ready") break;
+    if (m.state === "downloadable") {
+      if (asked) throw new Error(m.why ?? "The download stopped. Try again.");
+      await downloadPhoneModel(true);
+      asked = true;
+    } else {
+      onProgress(
+        m.state === "verifying"
+          ? "Checking the downloaded model…"
+          : m.engine === "nano"
+            ? "Android is getting Gemini Nano ready…"
+            : `Downloading ${m.label}: ${gb(m.bytes)} of ${gb(m.total)}${m.why ? `. ${m.why}` : ""}`,
+        m.total ? m.bytes / m.total : 0,
+      );
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return { generate: phoneGenerate, reset: async () => {} };
+}
 
 /** Start the model, downloading it the first time. Progress is reported as text and a 0..1 fraction. */
-export function startModel(onProgress: (text: string, fraction: number) => void): Promise<MLCEngineInterface> {
+export function startModel(onProgress: (text: string, fraction: number) => void): Promise<LocalEngine> {
   if (!engine) {
     engine = (async () => {
+      if (await phoneModel()) return startPhoneModel(onProgress);
       const webllm = await import("@mlc-ai/web-llm");
       const worker = new Worker(new URL("./llm.worker.ts", import.meta.url), { type: "module" });
-      return webllm.CreateWebWorkerMLCEngine(worker, LOCAL_MODEL, {
+      const model: MLCEngineInterface = await webllm.CreateWebWorkerMLCEngine(worker, LOCAL_MODEL, {
         appConfig: { ...webllm.prebuiltAppConfig, cacheBackend: "opfs" },
         initProgressCallback: (p) => onProgress(p.text, p.progress),
       });
+      const generate: Generate = async (system, user, schema) => {
+        const out = await model.chat.completions.create({
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: user },
+          ],
+          temperature: 0,
+          max_tokens: 120,
+          response_format: { type: "json_object", schema: JSON.stringify(schema) },
+          // Qwen3 models think aloud before answering unless told not to; that costs seconds and adds nothing here.
+          ...(/qwen3/i.test(LOCAL_MODEL) ? { extra_body: { enable_thinking: false } } : {}),
+        });
+        return out.choices[0]?.message?.content ?? "";
+      };
+      return { generate, reset: () => model.resetChat().catch(() => {}) };
     })();
     engine.catch(() => {
       engine = null; // a failed start can be tried again
@@ -175,14 +224,8 @@ export function startModel(onProgress: (text: string, fraction: number) => void)
 
 /** Remove the downloaded model from this device. */
 export async function forgetModel(): Promise<void> {
-  if (engine) {
-    try {
-      await (await engine).unload();
-    } catch {
-      /* already gone */
-    }
-    engine = null;
-  }
+  engine = null;
+  if (await phoneModel()) return deletePhoneModel();
   const webllm = await import("@mlc-ai/web-llm");
   await webllm.deleteModelAllInfoInCache(LOCAL_MODEL, { ...webllm.prebuiltAppConfig, cacheBackend: "opfs" });
 }
@@ -212,31 +255,20 @@ export function dropDeleted(mind: Mind, messages: Msg[]): boolean {
 }
 
 /** Read one private message on this device and keep what it says. */
-export async function readOne(mind: Mind, model: MLCEngineInterface, msg: Msg, who: Who, thread: Msg[]): Promise<void> {
+export async function readOne(mind: Mind, model: LocalEngine, msg: Msg, who: Who, thread: Msg[]): Promise<void> {
   // Runs the model once. A request can fail; try once more after a reset. If it fails again the model
   // itself is broken (most often the GPU was reset by the operating system), so stop: the message stays
   // unread and the model is started afresh next time, instead of every later message being skipped.
   const generate: Generate = async (system, user, schema) => {
     for (let attempt = 0; ; attempt++) {
       try {
-        const out = await model.chat.completions.create({
-          messages: [
-            { role: "system", content: system },
-            { role: "user", content: user },
-          ],
-          temperature: 0,
-          max_tokens: 120,
-          response_format: { type: "json_object", schema: JSON.stringify(schema) },
-          // Qwen3 models think aloud before answering unless told not to; that costs seconds and adds nothing here.
-          ...(/qwen3/i.test(LOCAL_MODEL) ? { extra_body: { enable_thinking: false } } : {}),
-        });
-        return out.choices[0]?.message?.content ?? "";
+        return await model.generate(system, user, schema);
       } catch (e) {
         if (attempt >= 1) {
           engine = null;
           throw new Error(`Equal on this device stopped (${e instanceof Error ? e.message.slice(0, 80) : "model error"}). Turn it off and on to try again.`);
         }
-        await model.resetChat().catch(() => {});
+        await model.reset();
       }
     }
   };

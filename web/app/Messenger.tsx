@@ -13,7 +13,7 @@ import { CallLinkSheet, ForwardSheet, RemindSheet, SendLaterSheet, ShareSheet } 
 import { pickPrivate, toShared, type ShareItem } from "@/lib/share";
 import { callsToTouches, numberKey, type PhoneCall } from "@/lib/phonecalls";
 import type { Touch } from "@/lib/touch";
-import { callLogAllowed, inApp, phoneRemindersAllowed, readCallLog, registerPhonePush, setPhoneReminders } from "./native";
+import { callLogAllowed, inApp, phoneRemindersAllowed, readCallLog, registerPhonePush, setPhoneReminders, phoneModel, type PhoneModel } from "./native";
 import { planAlerts } from "@/lib/local-alerts";
 import { inTouch } from "@/lib/touch";
 import SettingsMenu from "./messenger/SettingsMenu";
@@ -139,6 +139,18 @@ export default function Messenger({ role }: Props) {
   const [localChoice, setLocalChoice] = useState<Record<string, boolean>>({});
   const localOn = Boolean(isMe && meId && (localChoice[meId] ?? (typeof window !== "undefined" && window.localStorage.getItem(`equal-local-${meId}`) === "on")));
   const [model, setModel] = useState<{ state: "off" | "loading" | "ready" | "error"; text: string }>({ state: "off", text: "" });
+  // In the Android app the phone runs the model itself (Gemini Nano, or a downloaded Qwen): say which.
+  const [phoneLlm, setPhoneLlm] = useState<PhoneModel | null>(null);
+  useEffect(() => {
+    void phoneModel().then(setPhoneLlm);
+  }, []);
+  const modelPlan = !phoneLlm
+    ? `Downloads a language model once (${LOCAL_MODEL_SIZE}).`
+    : phoneLlm.engine === "nano"
+      ? "Uses Gemini Nano, which is part of this phone."
+      : phoneLlm.state === "ready"
+        ? `Uses ${phoneLlm.label}, already on this phone.`
+        : `Downloads ${phoneLlm.label} once (${(phoneLlm.total / 1e9).toFixed(1)} GB), over Wi-Fi.`;
   const minding = useRef(false); // the on-device model is reading right now
   const starting = useRef(false); // the model is being started
   // The lock on that memory (lib/vault.ts). While it is locked, mind is null and nothing is read or kept.
@@ -1073,7 +1085,7 @@ export default function Messenger({ role }: Props) {
             localOn={localOn}
             setLocalOn={setLocalOn}
             model={model}
-            modelSize={LOCAL_MODEL_SIZE}
+            modelPlan={modelPlan}
             memory={memory}
             phoneCalls={inApp() ? { ...calls, read: () => void readPhoneCalls(), link: () => setLinking(true) } : undefined}
             phoneReminders={inApp() ? { ...phoneReminders, count: alertPlan.length, turnOn: () => void turnOnPhoneReminders() } : undefined}

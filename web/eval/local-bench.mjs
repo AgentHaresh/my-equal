@@ -1,13 +1,17 @@
 // Benchmark the on-device reader (lib/local-reader.ts, readLocally) with real models in Chromium + WebGPU.
 // Usage (from web/): CHROME_PATH=<chromium or chrome> node eval/local-bench.mjs <webllm-model-id> [...]
 // Needs a GPU with WebGPU. Weights are downloaded once into eval/.llm-profile (ignored by git).
+//
+// Or on an Android phone or emulator running the app (a debug build, EQUAL_DEBUG=1), through the app's own
+// native model (OnDeviceModel.java), exactly as app/native.ts calls it:
+//   node eval/local-bench.mjs --phone qwen2.5-0.5b qwen2.5-1.5b      (downloads each file on the phone first)
 // Replays each chat in eval/memory-cases.json and eval/local-cases.json one message at a time, as the
 // app would, scores recall, dates, noise, tone and finished plans, and writes eval/local-results.json.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { chromium } from "playwright-core";
+import { chromium, _android } from "playwright-core";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.join(HERE, "..");
@@ -17,17 +21,27 @@ const mem = JSON.parse(fs.readFileSync(`${WEB}/eval/memory-cases.json`, "utf8"))
 const loc = JSON.parse(fs.readFileSync(`${WEB}/eval/local-cases.json`, "utf8")).cases;
 const cases = [...mem, ...loc];
 
-const bundle = fs.readFileSync(`${WEB}/node_modules/@mlc-ai/web-llm/lib/index.js`);
-const server = http.createServer((req, res) => (req.url === "/web-llm.js" ? res.writeHead(200, { "Content-Type": "text/javascript" }).end(bundle) : res.writeHead(200, { "Content-Type": "text/html" }).end("<!doctype html>")));
-await new Promise((r) => server.listen(5179, r));
-const ctx = await chromium.launchPersistentContext(path.join(HERE, ".llm-profile"), { executablePath: process.env.CHROME_PATH, headless: true, args: ["--enable-unsafe-webgpu"] });
-const page = ctx.pages()[0] ?? (await ctx.newPage());
-page.setDefaultTimeout(0);
-page.on("console", (m) => /DEVICE_HUNG|Device was lost/.test(m.text()) && console.log("   [gpu]", m.text().slice(0, 120)));
-await page.goto("http://localhost:5179/");
-await page.evaluate(async () => {
-  window.webllm = await import("/web-llm.js");
-});
+const PHONE = process.argv[2] === "--phone";
+const { phoneAnswer } = await import(pathToFileURL(`${WEB}/app/native.ts`).href);
+let page, ctx, server, device;
+if (PHONE) {
+  [device] = await _android.devices();
+  page = await (await device.webView({ pkg: "com.agentsbakery.myequal" }, { timeout: 120000 })).page();
+  page.setDefaultTimeout(0);
+} else {
+  const bundle = fs.readFileSync(`${WEB}/node_modules/@mlc-ai/web-llm/lib/index.js`);
+  server = http.createServer((req, res) => (req.url === "/web-llm.js" ? res.writeHead(200, { "Content-Type": "text/javascript" }).end(bundle) : res.writeHead(200, { "Content-Type": "text/html" }).end("<!doctype html>")));
+  await new Promise((r) => server.listen(5179, r));
+  ctx = await chromium.launchPersistentContext(path.join(HERE, ".llm-profile"), { executablePath: process.env.CHROME_PATH, headless: true, args: ["--enable-unsafe-webgpu"] });
+  page = ctx.pages()[0] ?? (await ctx.newPage());
+  page.setDefaultTimeout(0);
+  page.on("console", (m) => /DEVICE_HUNG|Device was lost/.test(m.text()) && console.log("   [gpu]", m.text().slice(0, 120)));
+  await page.goto("http://localhost:5179/");
+  await page.evaluate(async () => {
+    window.webllm = await import("/web-llm.js");
+  });
+}
+const plugin = (method, arg) => page.evaluate(([m, a]) => window.Capacitor.Plugins.Equal[m](a), [method, arg]);
 
 const now = Date.now();
 const IST = 5.5 * 3600000;
@@ -36,12 +50,25 @@ const at = (day, time) => new Date(`${dayOf(day)}T${time}:00+05:30`).toISOString
 const re = (list, text) => list.some((p) => new RegExp(p, "i").test(text));
 const all = fs.existsSync(path.join(HERE, "local-results.json")) ? JSON.parse(fs.readFileSync(path.join(HERE, "local-results.json"), "utf8")) : {};
 
-for (const model of process.argv.slice(2)) {
+for (const model of process.argv.slice(PHONE ? 3 : 2)) {
   const t0 = Date.now();
-  await page.evaluate(async (id) => {
-    if (window.engine) await window.engine.unload();
-    window.engine = await window.webllm.CreateMLCEngine(id, { appConfig: { ...window.webllm.prebuiltAppConfig, cacheBackend: "opfs" } });
-  }, model);
+  if (PHONE) {
+    // Fetch this file on the phone (the app checks its SHA-256), then wait until it is ready.
+    await plugin("modelDownload", { wifiOnly: false, variant: model });
+    for (let last = ""; ; ) {
+      const i = await plugin("modelInfo");
+      if (i.state === "ready") break;
+      if (i.state === "unavailable" || (i.state === "downloadable" && i.why)) throw new Error(`${model}: ${i.why}`);
+      const now = `${i.state} ${Math.round((i.bytes / (i.total || 1)) * 100)}%`;
+      if (now !== last) console.log(`   ${model}: ${(last = now)}`);
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  } else {
+    await page.evaluate(async (id) => {
+      if (window.engine) await window.engine.unload();
+      window.engine = await window.webllm.CreateMLCEngine(id, { appConfig: { ...window.webllm.prebuiltAppConfig, cacheBackend: "opfs" } });
+    }, model);
+  }
   const loadSeconds = +((Date.now() - t0) / 1000).toFixed(1);
   console.log(`${model}: loaded in ${loadSeconds} s`);
   const think = /qwen3/i.test(model);
@@ -49,6 +76,25 @@ for (const model of process.argv.slice(2)) {
   let dead = false;
   const generate = async (system, user, schema) => {
     if (dead) throw new Error("model is dead");
+    if (PHONE) {
+      // Exactly as app/native.ts phoneGenerate does (phoneAnswer); each model call's time comes from the phone.
+      const t = Date.now();
+      try {
+        const call = async (o) => {
+          const r = await plugin("modelGenerate", o);
+          calls.push({ text: r.text, ms: r.ms, engine: r.engine, retried: 0 });
+          return r;
+        };
+        const text = await phoneAnswer(call, system, user, schema);
+        if (!text) calls.at(-1).raw = calls.at(-1).text.slice(0, 160);
+        return text;
+      } catch (e) {
+        calls.push({ error: String(e.message ?? e).slice(0, 160), ms: Date.now() - t });
+        if (/too long/.test(String(e.message))) return ""; // that one message is skipped, as in the app
+        dead = true;
+        throw e;
+      }
+    }
     const r = await page.evaluate(
       async ({ system, user, schema, think }) => {
         const t = performance.now();
@@ -143,14 +189,18 @@ for (const model of process.argv.slice(2)) {
     resolved: tally("resolved"),
     medianSecondsPerMessage: +((sorted[Math.floor(sorted.length / 2)] ?? 0) / 1000).toFixed(1),
     slowestSecondsPerMessage: +((sorted.at(-1) ?? 0) / 1000).toFixed(1),
+    notJson: ok.filter((c) => c.raw).length,
+    tooLong: calls.filter((c) => /too long/.test(c.error ?? "")).length,
+    engine: ok[0]?.engine,
     maxPromptTokens: Math.max(0, ...ok.map((c) => c.prompt ?? 0)),
     avgPromptTokens: Math.round(ok.reduce((s, c) => s + (c.prompt ?? 0), 0) / (ok.length || 1)),
   };
   console.log(JSON.stringify(summary));
   for (const x of checks.filter((x) => !x.ok)) console.log(`   miss [${x.kind}] ${x.caseId}: ${x.what} -> ${x.detail.slice(0, 170)}`);
-  all[model] = { summary, checks, ranAt: new Date().toISOString() };
+  for (const c of calls.filter((c) => c.raw).slice(0, 3)) console.log(`   not JSON: ${c.raw}`);
+  all[PHONE ? `phone:${model}` : model] = { summary, checks, ranAt: new Date().toISOString() };
   fs.writeFileSync(path.join(HERE, "local-results.json"), JSON.stringify(all, null, 2));
-  if (dead) {
+  if (dead && !PHONE) {
     await page.reload();
     await page.evaluate(async () => {
       window.webllm = await import("/web-llm.js");
@@ -158,5 +208,8 @@ for (const model of process.argv.slice(2)) {
     });
   }
 }
-await ctx.close();
-server.close();
+if (PHONE) await device.close();
+else {
+  await ctx.close();
+  server.close();
+}

@@ -26,14 +26,15 @@ type Props = {
   localOn: boolean;
   setLocalOn: (on: boolean) => void;
   model: { state: "off" | "loading" | "ready" | "error"; text: string };
-  modelSize: string;
+  /** What turning it on will fetch: depends on the phone, or the browser's download. */
+  modelPlan: string;
   memory: MemoryControls;
   /** Set only inside the Android app. */
   phoneCalls?: { allowed: boolean; matched: number; unmatched: number; note: string | null; read: () => void; link: () => void };
   phoneReminders?: { on: boolean; next: number | null; count: number; note: string | null; turnOn: () => void };
 };
 
-export default function SettingsMenu({ settingsOpen, setSettingsOpen, checkPush, me, light, setLight, setPushNote, togglePush, pushOn, pushNote, setDemo, snap, signOut, onEditProfile, privacyReady, setPrivateMode, localOn, setLocalOn, model, modelSize, memory, phoneCalls, phoneReminders }: Props) {
+export default function SettingsMenu({ settingsOpen, setSettingsOpen, checkPush, me, light, setLight, setPushNote, togglePush, pushOn, pushNote, setDemo, snap, signOut, onEditProfile, privacyReady, setPrivateMode, localOn, setLocalOn, model, modelPlan, memory, phoneCalls, phoneReminders }: Props) {
   return (
     <span className="relative">
       <button
@@ -106,7 +107,7 @@ export default function SettingsMenu({ settingsOpen, setSettingsOpen, checkPush,
                       ? model.text
                       : localOn
                         ? "Private chats are read by a model running on this device. What it learns stays here."
-                        : `Downloads a language model once (${modelSize}). It reads your private chats on this device; nothing it reads leaves it.`}
+                        : `${modelPlan} It reads your private chats on this device; nothing it reads leaves it.`}
                 </p>
                 {localOn && <MemoryLock m={memory} />}
               </>

@@ -31,11 +31,76 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
  *    app's web view. The ID token is issued for the web client ID, so the server checks it as before.
  *  - The phone's call log, read with the person's permission and handed to the page, which matches
  *    it to people on the phone (web/lib/phonecalls.ts). Nothing here sends it anywhere.
+ *  - Equal's language model on the phone (OnDeviceModel): its state, getting it, and answers from it.
  */
 @CapacitorPlugin(name = "Equal", permissions = { @Permission(alias = "callLog", strings = { Manifest.permission.READ_CALL_LOG }) })
 public class EqualPlugin extends Plugin {
 
     private static final int MAX_CALLS = 2000;
+    private OnDeviceModel model;
+
+    private OnDeviceModel model() {
+        if (model == null) model = new OnDeviceModel(getContext());
+        return model;
+    }
+
+    // ---------- the on-device model (web/app/native.ts)
+
+    /** Which engine this phone has, and whether it is ready, downloading or can be downloaded. */
+    @PluginMethod
+    public void modelInfo(PluginCall call) {
+        new Thread(() -> {
+            OnDeviceModel.Info i = model().info();
+            JSObject out = new JSObject();
+            out.put("engine", i.engine);
+            out.put("state", i.state);
+            out.put("label", i.label);
+            out.put("why", i.why);
+            out.put("bytes", i.bytes);
+            out.put("total", i.total);
+            call.resolve(out);
+        }).start();
+    }
+
+    @PluginMethod
+    public void modelDownload(PluginCall call) {
+        boolean wifiOnly = Boolean.TRUE.equals(call.getBoolean("wifiOnly", true));
+        String variant = call.getString("variant");
+        new Thread(() -> {
+            if (variant != null) model().force(variant.isEmpty() ? null : variant);
+            model().download(wifiOnly);
+            call.resolve();
+        }).start();
+    }
+
+    @PluginMethod
+    public void modelDelete(PluginCall call) {
+        model().delete();
+        call.resolve();
+    }
+
+    /** One answer from the model. The prompt never leaves the phone. */
+    @PluginMethod
+    public void modelGenerate(PluginCall call) {
+        String system = call.getString("system", "");
+        String user = call.getString("user", "");
+        int maxTokens = call.getInt("maxTokens", 160);
+        model().generate(system, user, maxTokens, new OnDeviceModel.Done() {
+            @Override
+            public void ok(String text, String engine, long ms) {
+                JSObject out = new JSObject();
+                out.put("text", text);
+                out.put("engine", engine);
+                out.put("ms", ms);
+                call.resolve(out);
+            }
+
+            @Override
+            public void fail(String why) {
+                call.reject(why);
+            }
+        });
+    }
 
     @PluginMethod
     public void googleSignIn(PluginCall call) {
